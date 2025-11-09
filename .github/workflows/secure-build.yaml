@@ -13,7 +13,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.sha }}
+  TAG: ${{ github.ref_name }}_${{ github.sha_short }}
 
 jobs:
   secure-build:
