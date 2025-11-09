@@ -89,10 +89,10 @@ jobs:
       # 8️⃣ Keyless Sign Image (GitHub OIDC)
       # ---------------------------
       - name: Sign multi-arch image (keyless)
-        env:
-          COSIGN_EXPERIMENTAL: "true"
+#        env:
+#          COSIGN_EXPERIMENTAL: "true"
         run: |
-          cosign sign --keyless --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
+          cosign sign --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
       # 9️⃣ Verify Signature (sanity check)
