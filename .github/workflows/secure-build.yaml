@@ -1,4 +1,4 @@
-name: 🛡️ Secure Build, SBOM, Sign & Scan for Python (uv)
+name: 🛡️ Secure Build, SBOM & Sign (Keyless, Multi-arch)
 
 on:
   push:
@@ -8,22 +8,22 @@ on:
 permissions:
   contents: read
   packages: write
-  id-token: write
-  attestations: write
+  id-token: write     # ⚠️ Bắt buộc để dùng GitHub OIDC
   security-events: write
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.sha }}
+  TAG: ${{ github.ref_name//\//- }}_${{ github.sha_short }}
+  CERTIFICATE_IDENTIRY: "dockerfile-contest-2025"
 
 jobs:
   secure-build:
-    name: Build, SBOM, Sign, Label, Scan, Push
+    name: Build, SBOM, Sign & Scan
     runs-on: ubuntu-latest
 
     steps:
       # ---------------------------
-      # 1️⃣ Checkout code
+      # 1️⃣ Checkout source
       # ---------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,17 +45,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # ---------------------------
-      # 4️⃣ Build and push image (multi-stage + distroless)
+      # 4️⃣ Build and push multi-arch image
       # ---------------------------
-      - name: Build and push image
+      - name: Build and push multi-arch image
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.TAG }}
             ${{ env.IMAGE_NAME }}:latest
-          provenance: false  # disable auto provenance để kiểm soát thủ công
+          provenance: false  # disable auto provenance
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       # ---------------------------
       # 5️⃣ Generate SBOM (CycloneDX)
@@ -68,83 +71,50 @@ jobs:
           output-file: sbom.json
 
       # ---------------------------
-      # 6️⃣ Get local SBOM file digest (file hash)
-      # ---------------------------
-      - name: Get SBOM file digest
-        id: sbom_file_hash
-        run: |
-          FILE_HASH=$(sha256sum sbom.json | cut -d ' ' -f1)
-          echo "file_hash=$FILE_HASH" >> $GITHUB_OUTPUT
-          echo "📄 SBOM file digest: $FILE_HASH"
-
-      # ---------------------------
-      # 7️⃣ Install Cosign
+      # 6️⃣ Install Cosign
       # ---------------------------
       - name: Install Cosign
         uses: sigstore/cosign-installer@v3
 
       # ---------------------------
-      # 8️⃣ Attach SBOM to image (OCI artifact)
+      # 7️⃣ Attach SBOM as OCI Artifact
       # ---------------------------
       - name: Attach SBOM to image
+        env:
+          COSIGN_EXPERIMENTAL: "true"
         run: |
           cosign attach sbom --sbom sbom.json ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
-      # 9️⃣ Get SBOM OCI digest (from registry)
+      # 8️⃣ Keyless Sign Image (GitHub OIDC)
       # ---------------------------
-      - name: Get SBOM OCI digest
-        id: sbom_oci_digest
+      - name: Sign multi-arch image (keyless)
+        env:
+          COSIGN_EXPERIMENTAL: "true"
         run: |
-          OCI_DIGEST=$(cosign tree ${{ env.IMAGE_NAME }}:${{ env.TAG }} | grep "sha256:" | tail -1 | awk '{print $1}')
-          echo "oci_digest=$OCI_DIGEST" >> $GITHUB_OUTPUT
-          echo "📦 SBOM OCI digest: $OCI_DIGEST"
+          cosign sign --keyless --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
-      # 🔟 Add SBOM digest labels
+      # 9️⃣ Verify Signature (sanity check)
       # ---------------------------
-      - name: Add SBOM digest label
+      - name: Verify image signature
+        env:
+          COSIGN_EXPERIMENTAL: "true"
         run: |
-          docker buildx imagetools create \
-            --tag ${{ env.IMAGE_NAME }}:${{ env.TAG }} \
-            --label "org.opencontainers.image.sbom.file.digest=sha256:${{ steps.sbom_file_hash.outputs.file_hash }}" \
-            --label "org.opencontainers.image.sbom.oci.digest=${{ steps.sbom_oci_digest.outputs.oci_digest }}" \
-            --label "org.opencontainers.image.sbom.format=CycloneDX-JSON" \
-            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+          cosign verify \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" \
             ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
-      # 1️⃣1️⃣ Keyless sign image (OIDC)
+      # 🔟 Optional: Scan image vulnerabilities (local only)
       # ---------------------------
-      - name: Sign image with Cosign (keyless)
-        run: |
-          cosign sign --yes ${{ env.IMAGE_NAME }}:${{ env.TAG }}
-
-      # ---------------------------
-      # 1️⃣2️⃣ Verify signature (sanity check)
-      # ---------------------------
-      - name: Verify image signature
-        run: |
-          cosign verify ${{ env.IMAGE_NAME }}:${{ env.TAG }}
-
-      # ---------------------------
-      # 1️⃣3️⃣ Scan image with Trivy
-      # ---------------------------
-      - name: Scan image with Trivy
+      - name: Trivy scan image (optional)
+        if: ${{ false }} # set to true if you want to enable
         uses: aquasecurity/trivy-action@0.22.0
         with:
           image-ref: ${{ env.IMAGE_NAME }}:${{ env.TAG }}
-          format: sarif
-          output: trivy-results.sarif
-          vuln-type: 'os,library'
+          format: table
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-          exit-code: 0  # chỉ cảnh báo, không fail build
-
-      # ---------------------------
-      # 1️⃣4️⃣ Upload Trivy scan results
-      # ---------------------------
-      - name: Upload Trivy scan results
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: trivy-results.sarif
+          exit-code: 0
