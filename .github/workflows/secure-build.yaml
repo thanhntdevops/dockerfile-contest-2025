@@ -92,7 +92,7 @@ jobs:
 #        env:
 #          COSIGN_EXPERIMENTAL: "true"
         run: |
-          cosign sign "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
+          cosign sign --yes "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
       # 9️⃣ Verify Signature (sanity check)
