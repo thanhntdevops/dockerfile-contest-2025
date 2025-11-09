@@ -13,7 +13,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
-  TAG: ${{ (github.ref_name || github.head_ref) | replace('/', '-') | replace('#', '-') | replace(' ', '-') }}
+  TAG: ${{ replace(replace(replace(github.ref_name || github.head_ref, '/', '-'), '#', '-'), ' ', '-') }}
   CERTIFICATE_IDENTIRY: "dockerfile-contest-2025"
 
 jobs:
