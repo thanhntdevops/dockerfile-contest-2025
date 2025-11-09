@@ -13,7 +13,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.ref_name//\//- }}_${{ github.sha_short }}
+  TAG: ${{ github.head_ref }}
   CERTIFICATE_IDENTIRY: "dockerfile-contest-2025"
 
 jobs:
@@ -89,10 +89,10 @@ jobs:
       # 8️⃣ Keyless Sign Image (GitHub OIDC)
       # ---------------------------
       - name: Sign multi-arch image (keyless)
-        env:
-          COSIGN_EXPERIMENTAL: "true"
+#        env:
+#          COSIGN_EXPERIMENTAL: "true"
         run: |
-          cosign sign --keyless --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}
+          cosign sign --yes ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
       # 9️⃣ Verify Signature (sanity check)
@@ -103,7 +103,7 @@ jobs:
         run: |
           cosign verify \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "${{ env.CERTIFICATE_IDENTIRY }}" \
+            --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/${{ github.workflow }}@refs/heads/${{ github.ref_name }}" \
             ${{ env.IMAGE_NAME }}:${{ env.TAG }}
 
       # ---------------------------
