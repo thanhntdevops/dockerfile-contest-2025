@@ -48,6 +48,7 @@ jobs:
       # Build and push multi-arch image
       # ---------------------------
       - name: Build and push multi-arch image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -74,7 +75,7 @@ jobs:
         env:
           COSIGN_EXPERIMENTAL: "true"
         run: |
-          cosign sign --yes ${{ env.IMAGE_NAME }}:${{ env.TAG }}
+          cosign sign --yes ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
 
       # ---------------------------
       # Verify Signature (sanity check)
