@@ -52,12 +52,7 @@ LABEL maintainer="Thanh Nguyen The"
 LABEL maintainer.email="thanhnt.devops@gmail.com"
 LABEL maintainer.company="VIETNAM NATIONAL CYBER SECURITY TECHNOLOGY CORPORATION"
 LABEL maintainer.youtube="DevOps Mentor"
-
 LABEL image.description="Secure, minimal Python app using UV and Distroless"
-LABEL image.sbom.name="sbom.json"
-LABEL image.sbom.format="CycloneDX-JSON"
-LABEL image.sbom.url="https://example.com/artifacts/sbom.json"
-LABEL image.sbom.file.digest="sha256:be41f9e649650b204def71ef865aa73f22a392fa2268481af6aadd5f131b1a94"
 
 WORKDIR /app
 
