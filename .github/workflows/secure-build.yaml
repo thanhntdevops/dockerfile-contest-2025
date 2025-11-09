@@ -14,7 +14,7 @@ permissions:
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
   TAG: ${{ github.sha }}
-  CERTIFICATE_IDENTIRY: "dockerfile-contest-2025"
+  WORKFLOW_FILE: secure-build.yaml
 
 jobs:
   secure-build:
@@ -82,17 +82,15 @@ jobs:
       # ---------------------------
       - name: Verify image signature
         run: |
-          echo 'cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/${{ github.workflow }}@refs/heads/${{ github.ref_name }}" ${{ env.IMAGE_NAME }}:${{ env.TAG }}'
+          cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/${{ env.WORKFLOW_FILE }}@refs/heads/${{ github.ref_name }}" ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
 
       # ---------------------------
       # Scan image vulnerabilities
       # ---------------------------
       - name: Trivy scan image
-        if: ${{ false }} # set to true if you want to enable
         uses: aquasecurity/trivy-action@0.22.0
         with:
           image-ref: ${{ env.IMAGE_NAME }}:${{ env.TAG }}
           format: table
           severity: 'CRITICAL,HIGH'
-          ignore-unfixed: true
           exit-code: 0
