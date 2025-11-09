@@ -13,7 +13,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
-  TAG: ${{ github.head_ref }}
+  TAG: ${{ GITHUB_SHA }}
   CERTIFICATE_IDENTIRY: "dockerfile-contest-2025"
 
 jobs:
